@@ -48,6 +48,19 @@ export async function renderPdfBytesToPages(
     const renderedImageUrl = canvas.toDataURL('image/png');
     const intrinsicRotation = page.rotate || 0;
 
+    let extractedText = '';
+    try {
+      const textContent = await page.getTextContent();
+      extractedText = textContent.items
+        .map((item) => ('str' in item ? item.str : ''))
+        .filter(Boolean)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    } catch {
+      extractedText = '';
+    }
+
     pages.push({
       id: createId('page'),
       width: baseViewport.width,
@@ -59,6 +72,7 @@ export async function renderPdfBytesToPages(
       sourcePageIndex: i - 1,
       intrinsicRotation,
       renderedImageUrl,
+      extractedText,
       elements: [],
     });
   }

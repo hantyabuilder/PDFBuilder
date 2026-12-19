@@ -65,6 +65,7 @@ export interface PdfPage {
   sourcePageIndex?: number;
   intrinsicRotation?: number;
   renderedImageUrl?: string;
+  extractedText?: string;
   elements: PdfElement[];
 }
 
@@ -93,6 +94,22 @@ export interface SavedDraftSummary {
   document: PdfDocumentState;
   embeddedSources?: Record<string, string>; // base64 encoded PDFs when under localStorage limit
 }
+
+export interface AiProviderConfig {
+  provider: 'gemini' | 'local';
+  localBaseUrl: string;
+  localModel: string;
+  localSupportsVision: boolean;
+  localDirectBrowser: boolean;
+}
+
+export const DEFAULT_AI_CONFIG: AiProviderConfig = {
+  provider: 'gemini',
+  localBaseUrl: 'http://127.0.0.1:8080',
+  localModel: 'local-model',
+  localSupportsVision: false,
+  localDirectBrowser: false,
+};
 
 export const PAGE_PRESETS: Record<
   PageSizePreset,

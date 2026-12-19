@@ -14,6 +14,7 @@ import {
   Square,
   Type,
   Undo2,
+  Wand2,
 } from 'lucide-react';
 import type { ToolMode } from '@/src/types/pdf';
 
@@ -33,6 +34,8 @@ interface EditorToolbarProps {
   onRedo: () => void;
   zoom: number;
   onZoomChange: (zoom: number) => void;
+  isAiOpen: boolean;
+  onToggleAi: () => void;
 }
 
 const TOOL_BUTTONS: Array<{
@@ -65,6 +68,8 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   onRedo,
   zoom,
   onZoomChange,
+  isAiOpen,
+  onToggleAi,
 }) => {
   return (
     <div className="bg-white border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0 z-20">
@@ -193,6 +198,19 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
         >
           <Save className="w-3.5 h-3.5" />
           <span>{saveFeedback || 'Simpan Draft'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleAi}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            isAiOpen
+              ? 'bg-slate-900 text-white'
+              : 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100'
+          }`}
+        >
+          <Wand2 className="w-3.5 h-3.5" />
+          <span>Asisten AI</span>
         </button>
       </div>
     </div>

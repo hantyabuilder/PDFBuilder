@@ -10,6 +10,7 @@ import {
   Italic,
   RotateCw,
   Trash2,
+  Wand2,
 } from 'lucide-react';
 import type { FontFamily, PdfDocumentState, PdfElement, PdfPage } from '@/src/types/pdf';
 
@@ -27,6 +28,7 @@ interface InspectorPanelProps {
   onDeleteElement: (id: string) => void;
   onDuplicateElement: (id: string) => void;
   onReorderElement: (id: string, direction: 'front' | 'back') => void;
+  onOpenAiForText: () => void;
 }
 
 const COLOR_SWATCHES = ['#0F172A', '#334155', '#DC2626', '#2563EB', '#16A34A', '#D97706', '#FFFFFF'];
@@ -46,6 +48,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onDeleteElement,
   onDuplicateElement,
   onReorderElement,
+  onOpenAiForText,
 }) => {
   if (!selectedElement) {
     return (
@@ -248,7 +251,17 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               <p className="text-xs font-medium text-slate-500">Tipografi</p>
 
               <div>
-                <label className="block text-[11px] text-slate-500 mb-1">Isi Teks</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11px] text-slate-500">Isi Teks</label>
+                  <button
+                    type="button"
+                    onClick={onOpenAiForText}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-red-600 hover:text-red-700 cursor-pointer"
+                  >
+                    <Wand2 className="w-3 h-3" />
+                    <span>Olah dengan AI</span>
+                  </button>
+                </div>
                 <textarea
                   rows={3}
                   value={el.text ?? ''}

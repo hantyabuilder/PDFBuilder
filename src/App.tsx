@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
+import { AiAssistantPanel, type AiPanelTab } from '@/src/components/AiAssistantPanel';
 import { EditorToolbar } from '@/src/components/EditorToolbar';
 import { ExportModal } from '@/src/components/ExportModal';
 import { InspectorPanel } from '@/src/components/InspectorPanel';
@@ -10,14 +11,16 @@ import { SavedDraftsView } from '@/src/components/SavedDraftsView';
 import { SignatureModal } from '@/src/components/SignatureModal';
 import { TemplatesView } from '@/src/components/TemplatesView';
 import { TopBar } from '@/src/components/TopBar';
-import type {
-  AppTab,
-  PdfDocumentState,
-  PdfElement,
-  PdfPage,
-  SavedDraftSummary,
-  SavedSignature,
-  ToolMode,
+import {
+  DEFAULT_AI_CONFIG,
+  type AiProviderConfig,
+  type AppTab,
+  type PdfDocumentState,
+  type PdfElement,
+  type PdfPage,
+  type SavedDraftSummary,
+  type SavedSignature,
+  type ToolMode,
 } from '@/src/types/pdf';
 import { exportDocumentToPdfBytes } from '@/src/utils/pdfExporter';
 import {
@@ -31,6 +34,7 @@ import { createBlankDocument, createBlankPage } from '@/src/utils/templates';
 
 const DRAFTS_STORAGE_KEY = 'pdfbuilder_saved_drafts_v1';
 const SIGNATURES_STORAGE_KEY = 'pdfbuilder_saved_signatures_v1';
+const AI_CONFIG_STORAGE_KEY = 'pdfbuilder_ai_config_v1';
 
 function readStorageJson<T>(key: string, fallback: T): T {
   try {
@@ -59,6 +63,8 @@ export default function App() {
   const [zoom, setZoom] = useState(1);
 
   // Modals & Async Status
+  const [isAiOpen, setIsAiOpen] = useState(false);
+  const [aiInitialTab, setAiInitialTab] = useState<AiPanelTab>('analyze');
   const [isSignatureOpen, setIsSignatureOpen] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -73,6 +79,22 @@ export default function App() {
   const [savedSignatures, setSavedSignatures] = useState<SavedSignature[]>(() =>
     readStorageJson<SavedSignature[]>(SIGNATURES_STORAGE_KEY, [])
   );
+  const [aiConfig, setAiConfig] = useState<AiProviderConfig>(() => ({
+    ...DEFAULT_AI_CONFIG,
+    ...readStorageJson<Partial<AiProviderConfig>>(AI_CONFIG_STORAGE_KEY, {}),
+  }));
+
+  const handleUpdateAiConfig = useCallback((patch: Partial<AiProviderConfig>) => {
+    setAiConfig((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem(AI_CONFIG_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   // Binary PDF source registry (maps sourcePdfId -> original Uint8Array bytes)
   const sourceRegistryRef = useRef<Map<string, Uint8Array>>(new Map());
@@ -669,6 +691,11 @@ export default function App() {
             onRedo={handleRedo}
             zoom={zoom}
             onZoomChange={setZoom}
+            isAiOpen={isAiOpen}
+            onToggleAi={() => {
+              setAiInitialTab('analyze');
+              setIsAiOpen((prev) => !prev);
+            }}
           />
 
           <div className="flex-1 flex min-h-0 overflow-hidden">
@@ -698,32 +725,112 @@ export default function App() {
               onSetTool={setActiveTool}
             />
 
-            <InspectorPanel
-              documentState={docState}
-              activePage={activePage}
-              activePageIndex={safePageIndex}
-              selectedElement={selectedElement}
-              onUpdateDocumentMeta={(patch) => commitDocument({ ...docState, ...patch })}
-              onUpdatePage={(patch) => {
-                const nextPages = docState.pages.map((p, idx) =>
-                  idx === safePageIndex ? { ...p, ...patch } : p
-                );
-                commitDocument({ ...docState, pages: nextPages });
-              }}
-              onRotateCurrentPage={() => handleRotatePage(safePageIndex)}
-              onDuplicateCurrentPage={() => handleDuplicatePage(safePageIndex)}
-              onDeleteCurrentPage={() => handleDeletePage(safePageIndex)}
-              onUpdateElement={handleUpdateElement}
-              onDeleteElement={handleDeleteElement}
-              onDuplicateElement={handleDuplicateElement}
-              onReorderElement={handleReorderElement}
-            />
+            {isAiOpen ? (
+              <AiAssistantPanel
+                isOpen={isAiOpen}
+                initialTab={aiInitialTab}
+                aiConfig={aiConfig}
+                onUpdateAiConfig={handleUpdateAiConfig}
+                activePage={activePage}
+                activePageIndex={safePageIndex}
+                selectedElement={selectedElement}
+                onClose={() => setIsAiOpen(false)}
+                onLoadGeneratedDocument={(newDoc) => {
+                  handleUseTemplateDoc(newDoc);
+                  showToast('Dokumen AI berhasil dibuat.');
+                }}
+                onInsertTextToPage={(text) => {
+                  const newEl: PdfElement = {
+                    id: createId('el'),
+                    type: 'text',
+                    x: 44,
+                    y: 44,
+                    width: Math.min(507, activePage.width - 88),
+                    height: Math.min(340, Math.max(80, Math.ceil(text.length / 60) * 20)),
+                    opacity: 1,
+                    text,
+                    fontFamily: 'Helvetica',
+                    fontSize: 10.5,
+                    fontWeight: 'normal',
+                    fontStyle: 'normal',
+                    color: '#0F172A',
+                    align: 'left',
+                    backgroundColor: '#FFFFFF',
+                  };
+                  handleAddElement(newEl);
+                  showToast('Hasil AI disisipkan ke halaman.');
+                }}
+                onCreatePageWithText={(text) => {
+                  const orientation = activePage.width > activePage.height ? 'landscape' : 'portrait';
+                  const newPage = createBlankPage('A4', orientation);
+                  newPage.width = activePage.width;
+                  newPage.height = activePage.height;
+                  newPage.elements = [
+                    {
+                      id: createId('el'),
+                      type: 'text',
+                      x: 44,
+                      y: 44,
+                      width: newPage.width - 88,
+                      height: newPage.height - 88,
+                      opacity: 1,
+                      text,
+                      fontFamily: 'Helvetica',
+                      fontSize: 11,
+                      fontWeight: 'normal',
+                      fontStyle: 'normal',
+                      color: '#0F172A',
+                      align: 'left',
+                      backgroundColor: 'transparent',
+                    },
+                  ];
+                  const nextPages = [...docState.pages];
+                  nextPages.splice(safePageIndex + 1, 0, newPage);
+                  commitDocument({ ...docState, pages: nextPages });
+                  setActivePageIndex(safePageIndex + 1);
+                  setSelectedElementId(null);
+                  showToast('Halaman baru berisi hasil AI ditambahkan.');
+                }}
+                onReplaceSelectedText={(newText) => {
+                  if (!selectedElementId) return;
+                  handleUpdateElement(selectedElementId, { text: newText }, true);
+                  showToast('Teks elemen diperbarui oleh AI.');
+                }}
+              />
+            ) : (
+              <InspectorPanel
+                documentState={docState}
+                activePage={activePage}
+                activePageIndex={safePageIndex}
+                selectedElement={selectedElement}
+                onUpdateDocumentMeta={(patch) => commitDocument({ ...docState, ...patch })}
+                onUpdatePage={(patch) => {
+                  const nextPages = docState.pages.map((p, idx) =>
+                    idx === safePageIndex ? { ...p, ...patch } : p
+                  );
+                  commitDocument({ ...docState, pages: nextPages });
+                }}
+                onRotateCurrentPage={() => handleRotatePage(safePageIndex)}
+                onDuplicateCurrentPage={() => handleDuplicatePage(safePageIndex)}
+                onDeleteCurrentPage={() => handleDeletePage(safePageIndex)}
+                onUpdateElement={handleUpdateElement}
+                onDeleteElement={handleDeleteElement}
+                onDuplicateElement={handleDuplicateElement}
+                onReorderElement={handleReorderElement}
+                onOpenAiForText={() => {
+                  setAiInitialTab('rewrite');
+                  setIsAiOpen(true);
+                }}
+              />
+            )}
           </div>
         </div>
       )}
 
       {activeTab === 'templates' && (
         <TemplatesView
+          aiConfig={aiConfig}
+          onUpdateAiConfig={handleUpdateAiConfig}
           onUseDocument={handleUseTemplateDoc}
           onUploadPdfFile={handleOpenPdfFile}
         />
