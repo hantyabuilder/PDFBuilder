@@ -1,0 +1,6 @@
+{
+  "name": "PDFBuilder",
+  "description": "Aplikasi web untuk membuat, mengedit, menggabungkan, dan mengekspor dokumen PDF secara langsung di browser.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
